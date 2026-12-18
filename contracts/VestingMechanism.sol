@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.25;
+pragma solidity ^0.8.25;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./MerkleTree.sol";
 import "./KYCVerification.sol";
@@ -247,15 +247,17 @@ contract VestingMechanism is AccessControl, ReentrancyGuard, MerkleTree, KYCVeri
         // Calculate the initial release amount
         uint256 initialRelease = (schedule.totalAmount * schedule.initialReleasePercentage) / 100;
 
-        if (currentTime >= vestingStartTime + schedule.cliffDuration + schedule.vestingDuration) {            
+        if (currentTime >= vestingStartTime + schedule.cliffDuration + schedule.vestingDuration) {
             return schedule.totalAmount;
         } else if (currentTime >= vestingStartTime + schedule.cliffDuration) {
-            // If the current time is after the cliff duration, calculate the vested amount
-            // This includes the initial release plus any additional amount vested based on time elapsed since the cliff
-            uint256 timeElapsedSinceCliff = currentTime - (vestingStartTime + schedule.cliffDuration);
-            uint256 vestingDurationAfterCliff = schedule.vestingDuration - schedule.cliffDuration;
-            uint256 vestedAmountAfterInitial = (schedule.totalAmount - initialRelease) * timeElapsedSinceCliff / vestingDurationAfterCliff;
-            return initialRelease + vestedAmountAfterInitial;
+            // Calculate the vested amount after the cliff
+            uint256 timeElapsedSinceCliff = currentTime - (vestingStartTime + schedule.cliffDuration);            
+            uint256 vestingDurationAfterCliff = schedule.vestingDuration;
+            uint256 vestedAmountAfterInitial = ((schedule.totalAmount - initialRelease) * timeElapsedSinceCliff) / vestingDurationAfterCliff;
+
+            // Ensure the total vested amount does not exceed the total amount
+            uint256 totalVested = initialRelease + vestedAmountAfterInitial;
+            return totalVested > schedule.totalAmount ? schedule.totalAmount : totalVested;
         } else {
             // Before or at the cliff duration, the initial release is available
             return initialRelease;

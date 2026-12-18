@@ -99,7 +99,7 @@ describe("VestingMechanism", function () {
       await advanceTimeTo(Number(details.vestingStart)+2);
       details = await vestingMechanism.getVestingDetails(vestingParams);
       expect(details.hasVestingSchedule).to.equal(false);
-      expect(parseFloatEther(details.amountClaimable, precision=5)).to.equal("0.00039");
+      expect(parseFloatEther(details.amountClaimable, precision=5)).to.equal("0.00026");
       expect(parseFloatEther(details.amountReleased)).to.equal("0.00");
       expect(details.isClaimable).to.equal(true);
 
@@ -377,9 +377,10 @@ describe("VestingMechanism", function () {
     });
   
     it("Should not allow changing the vesting start time by unauthorized user", async function () {
-      const newVestingStartTime = (await getNextDayTimestamp()) + 86400; // One more day into the future
-      await expect(vestingMechanism.connect(addr1).setTgeStartTimestamp(newVestingStartTime))
-      .to.be.revertedWith("AccessControl: account " + addr1.address.toLowerCase() + " is missing role 0xa8f45af456ec169d21f52f0673e869f84c82a5ecdb557cd556f1159a748bfb06");
+      const newStartTime = (await getNextDayTimestamp()) + 86400;
+      await expect(vestingMechanism.connect(addr1).setTgeStartTimestamp(newStartTime))
+          .to.be.revertedWithCustomError(vestingMechanism, "AccessControlUnauthorizedAccount")
+          .withArgs(addr1.address, await vestingMechanism.VESTING_ADMIN_ROLE());
     });
 
     it("Should transfer vesting ownership successfully", async function () {
@@ -750,9 +751,10 @@ describe("VestingMechanism", function () {
     it("Non-KYC Admin should not be able to grant KYC_VERIFIER_ROLE", async function () {
       const KYC_VERIFIER_ROLE = await vestingMechanism.KYC_VERIFIER_ROLE();
       const KYC_ADMIN_ROLE = await vestingMechanism.KYC_ADMIN_ROLE();
-      // Attempt by otherAccount (not a KYC Admin) to grant KYC_VERIFIER_ROLE should fail
+      
       await expect(vestingMechanism.connect(otherAccount).grantRole(KYC_VERIFIER_ROLE, kycAdmin.address))
-        .to.be.revertedWith("AccessControl: account " + otherAccount.address.toLowerCase() + " is missing role " + KYC_ADMIN_ROLE);
+        .to.be.revertedWithCustomError(vestingMechanism, "AccessControlUnauthorizedAccount")
+        .withArgs(otherAccount.address, KYC_ADMIN_ROLE);
     });
 
     it("KYC Admin should be able to revoke KYC_VERIFIER_ROLE", async function () {
@@ -822,7 +824,7 @@ describe("VestingMechanism", function () {
 
   // Helper functions
   async function deployRumToken() {
-    const RumToken = await ethers.getContractFactory("DumyToken");
+    const RumToken = await ethers.getContractFactory("DummyToken");
     const rumToken = await RumToken.deploy(ethers.parseEther("1000000000000"));
     return rumToken;
   }
